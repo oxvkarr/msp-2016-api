@@ -118,19 +118,19 @@ exports.actorDetailsFromDb = async (actorId, viewerId, password) => {
 		// fallback dev
 		return typed(ACTOR_DETAILS_ALIAS, devActorDetailsObj(actorDefaults({ actorId })));
 	}
-	const user = await userModel.findOne({ ActorId: actorId });
+	const { connection } = require("mongoose");
+	const user = connection.readyState === 1 ? await userModel.findOne({ ActorId: actorId }) : null;
 	const rels = await (async () => {
 		const { getActorClothesRels } = require("./Util.js");
 		// not exported; recompute via idModel
+		const { connection } = require("mongoose");
+		if (connection.readyState !== 1) return [];
 		const { idModel } = require("./Schemas.js");
 		const docs = await idModel.find({ ActorId: actorId, IsWearing: 1, IsRecycled: { $ne: 1 } });
 		const out = [];
 		for (const r of docs) {
 			const c = await clothModel.findOne({ ClothesId: r.ClothId });
 			if (c) out.push(buildRel(r, c));
-		}
-		if (!out.length && user) {
-			// defaults
 		}
 		return out;
 	})();
