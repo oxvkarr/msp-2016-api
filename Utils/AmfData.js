@@ -480,17 +480,26 @@ exports.registerNewUserData = async () => {
 	const femaleActor = buildCreatorPreview(1, "Female", "femaleskin", clothes, eyes, noses, mouths);
 	const maleActor = buildCreatorPreview(2, "Male", "maleskin", clothes, eyes, noses, mouths);
 	const eyeShadows = [];
-	return typed(REGISTER_NEW_USER_DATA_ALIAS, {
+	const payload = {
 		eyes: eyeArr,
 		noses: noseArr,
 		mouths: mouthArr,
 		eyeShadows,
 		clothes: clothArr,
+		actorClothesRels: clothes.map((item) => buildRel({
+			ClothesRellId: item.ClothesId, ClothId: item.ClothesId,
+			Colors: item.ColorScheme, IsWearing: true
+		}, item)),
 		maleActor,
 		femaleActor,
 		defaultMaleActor: maleActor,
 		defaultFemaleActor: femaleActor
-	});
+	};
+	for (const key of Object.keys(payload)) {
+		payload["_" + key] = payload[key];
+		payload[key[0].toUpperCase() + key.slice(1)] = payload[key];
+	}
+	return typed(REGISTER_NEW_USER_DATA_ALIAS, payload);
 };
 
 exports.postLoginData = async (actorId, viewerId) => {
