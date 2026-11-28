@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: msp-2010-api
+    name: msp-2016-api
     runtime: node
     plan: free
     buildCommand: npm install
@@ -16,8 +16,8 @@ services:
         value: false
       - key: CLUSTER_ENABLED
         value: false
-      - key: MSP2010_CDN_URL
-        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev/2010
+      - key: MSP2016_CDN_URL
+        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev/2016
       - key: CORS_ORIGINS
         value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev,http://127.0.0.1:80,http://localhost:80
       - key: MODERATOR_NAMES
@@ -30,3 +30,7 @@ services:
         sync: false
       - key: CUSTOMCONNSTR_SaltClient
         sync: false
+      - key: CUSTOMCONNSTR_TicketSalt
+        sync: false
+      - key: MONGODB_DB
+        value: msp_2016

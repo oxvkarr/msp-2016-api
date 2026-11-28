@@ -35,7 +35,13 @@ exports.run = async (req, res) => {
 		res.type("application/x-amf").send(responseBody);
 	} catch (err) {
 		console.error("[Gateway]", err);
-		const body = Amf.buildResponse(0, "/1", { Success: true, success: true, Status: 0, status: 0, Message: "", message: "" }, { amf3: true });
+		let fallback = { Success: false, success: false, Status: 1, status: 1, Message: String(err && err.message ? err.message : err), message: String(err && err.message ? err.message : err) };
+		if (/CreateNewUser/i.test(method)) {
+			fallback = require("../Utils/AmfData.js").createNewUserStatus(null, "");
+		} else if (/Login2?$/i.test(method)) {
+			fallback = require("../Utils/AmfData.js").invalidLoginStatus2(/Login2$/i.test(method));
+		}
+		const body = Amf.buildResponse(0, "/1", fallback, { amf3: true });
 		res.type("application/x-amf").send(body);
 	}
 };

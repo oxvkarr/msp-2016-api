@@ -180,10 +180,7 @@ async function findUserByCredentials(username, password) {
 	if (connection.readyState === 1) {
 		try { user = await userModel.findOne({ Name: username, Password: hash }).collation({ locale: "en", strength: 2 }); } catch (e) { user = null; }
 	}
-	if (!user && username === D.DEV_USERNAME && password === D.DEV_PASSWORD) {
-		// dev fallback: ensure a dev user exists? just return synthetic
-		return { ActorId: D.DEV_ACTOR_ID, Name: D.DEV_USERNAME, Password: D.DEV_PASSWORD, LevelModerator: 1, Progression: { Money: 999999, Fame: 999999, Fortune: 999999 }, Clinic: { SkinSWF: "maleskin", SkinColor: "0xffd1b3", NoseId: 1, EyeId: 2, MouthId: 1, EyeColors: "0x5b351c", MouthColors: "0xd45a6a" }, Extra: { Diamonds: 999999, BadWordCount: 0 }, VIP: { TotalVipDays: 9999 } };
-	}
+	// No dev account bypass: require a real database account.
 	return user;
 }
 
@@ -226,9 +223,7 @@ async function createAccountFromArgs(args, ip) {
 	const password = creds.password;
 
 	if (connection.readyState !== 1) {
-		// still return a status with dev actor
-		const actor = D2.devActorDetails({ actorId: D2.DEV_ACTOR_ID + Math.floor(Math.random() * 1000), name: username, level: 1, money: 25000, diamonds: 100, fame: 0, fortune: 0, skinSWF: na.SkinIsMale === false ? "femaleskin" : "maleskin", skinColor: na.SkinColor || "0xffd1b3", eyeId: Number(na.EyeId) || 2, noseId: Number(na.NoseId) || 1, mouthId: Number(na.MouthId) || 1 });
-		return D2.createNewUserStatus({ actorId: actor.ActorId, name: username }, `local-${username}-ticket`);
+		throw new Error("Database unavailable: cannot create account");
 	}
 
 	// check existing
