@@ -522,19 +522,21 @@ exports.encodeBody = (value, { amf3 = false, legacy = false } = {}) => {
 	return amf3 ? amf0Amf3Value(value) : amf0Value(value);
 };
 
-exports.buildResponse = (version, responseUri, value, options = {}) => {
-	const body = exports.encodeBody(value, options);
-	const length = Buffer.alloc(4);
-	length.writeInt32BE(body.length);
-	const envelope = Buffer.alloc(4);
+exports.buildResponses = (version, messages) => {
+	const envelope = Buffer.alloc(6);
 	envelope.writeUInt16BE(version || 0, 0);
-	envelope.writeUInt16BE(0, 2);
-	const messageCount = Buffer.alloc(2);
-	messageCount.writeUInt16BE(1);
-	const target = writeUtf(`${responseUri || "/1"}/onResult`);
-	const response = writeUtf("");
-	return Buffer.concat([envelope, messageCount, target, response, length, body]);
+	envelope.writeUInt16BE(messages.length, 4);
+	const entries = messages.flatMap(({ responseUri, value, options }) => {
+		const body = exports.encodeBody(value, options);
+		const length = Buffer.alloc(4);
+		length.writeInt32BE(body.length);
+		return [writeUtf((responseUri || "/1") + "/onResult"), writeUtf(""), length, body];
+	});
+	return Buffer.concat([envelope, ...entries]);
 };
+
+exports.buildResponse = (version, responseUri, value, options = {}) =>
+	exports.buildResponses(version, [{ responseUri, value, options }]);
 
 // helper for 2016 hash
 exports.md5 = (s) => createHash("md5").update(String(s), "utf8").digest("hex");
