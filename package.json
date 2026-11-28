@@ -6,7 +6,8 @@
 	"scripts": {
 		"start": "node msp2016.js",
 		"seed:msp2016": "node scripts/seed-msp2016.js",
-		"beautify": "prettier --write ."
+		"beautify": "prettier --write .",
+		"test": "node --test test/*.test.js"
 	},
 	"devDependencies": {
 		"prettier": "^3.3.2"

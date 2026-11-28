@@ -3,34 +3,36 @@ services:
     name: msp-2016-api
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm ci --omit=dev
     startCommand: npm start
+    healthCheckPath: /api/ready   # 503 when MongoDB is down, so Render never reports a broken deploy as healthy
     envVars:
-      - key: PORT
-        value: 10000
+      - key: NODE_VERSION
+        value: 20.18.0
       - key: DevServer
-        value: false
+        value: "false"
       - key: ChecksumEnabled
-        value: false
+        value: "false"
       - key: LogEveryRequest
-        value: false
+        value: "false"
       - key: CLUSTER_ENABLED
-        value: false
-      - key: MSP2016_CDN_URL
-        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev/2016
+        value: "false"
+      - key: MONGODB_DB
+        value: msp_2016
+      # Browser-origin CORS is not used by the Flash/AMF client (it is not a browser XHR). Keep empty unless you host a web client.
       - key: CORS_ORIGINS
-        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev,http://127.0.0.1:80,http://localhost:80
-      - key: MODERATOR_NAMES
-        sync: false
-      - key: MSP_INTERNAL_SECRET
-        sync: false
+        value: ""
+      # Set to "false" once your own accounts are created to close registration.
+      - key: REGISTRATION_ENABLED
+        value: "true"
+      # --- secrets: set in the Render dashboard, never commit values ---
       - key: CUSTOMCONNSTR_URIMongoDB
         sync: false
       - key: CUSTOMCONNSTR_SaltDB
         sync: false
-      - key: CUSTOMCONNSTR_SaltClient
-        sync: false
       - key: CUSTOMCONNSTR_TicketSalt
         sync: false
-      - key: MONGODB_DB
-        value: msp_2016
+      - key: CUSTOMCONNSTR_SaltClient
+        sync: false
+      - key: MSP_INTERNAL_SECRET
+        sync: false

@@ -35,7 +35,7 @@ exports.run = async (req, res) => {
 		res.type("application/x-amf").send(responseBody);
 	} catch (err) {
 		console.error("[Gateway]", err);
-		let fallback = { Success: false, success: false, Status: 1, status: 1, Message: String(err && err.message ? err.message : err), message: String(err && err.message ? err.message : err) };
+		let fallback = { Success: false, success: false, Status: 1, status: 1, Message: "Request failed", message: "Request failed" };
 		if (/CreateNewUser/i.test(method)) {
 			fallback = { __class: "MovieStarPlanet.WebService.User.UserService+CreateNewUserStatus", actor: null, hDetails: "", adCountryMap: [], ticket: "", amsHash: "", features: [] };
 		} else if (/Login2?$/i.test(method)) {

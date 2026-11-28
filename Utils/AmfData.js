@@ -17,15 +17,12 @@ const LOOK_ITEM_ALIAS = "MovieStarPlanet.DBML.LookItem";
 const POST_LOGIN_DATA_ALIAS = "MovieStarPlanet.WebService.State.PostLogin.PostLoginData";
 const PROFILE_SUMMARY_ALIAS = "MovieStarPlanet.Profile.ValueObjects.ProfileSummary";
 
-const DEV_ACTOR_ID = 1;
-const DEV_USERNAME = "admin";
-const DEV_PASSWORD = "admin";
 
 const actorDefaults = (actorRecord = {}) => {
 	const a = actorRecord || {};
 	return {
-		actorId: a.actorId || a.ActorId || DEV_ACTOR_ID,
-		name: a.name || a.Name || DEV_USERNAME,
+		actorId: a.actorId || a.ActorId || 0,
+		name: a.name || a.Name || "",
 		level: a.level || a.Level || 1,
 		money: a.money || a.Money || 0,
 		diamonds: a.diamonds || a.Diamonds || 0,
@@ -114,10 +111,7 @@ exports.buildActorClothesRelTyped = buildRel;
 
 exports.actorDetailsFromDb = async (actorId, viewerId, password) => {
 	const raw = await getActorDetails(actorId, viewerId || actorId, password || "");
-	if (!raw || !raw.ActorId) {
-		// fallback dev
-		return typed(ACTOR_DETAILS_ALIAS, devActorDetailsObj(actorDefaults({ actorId })));
-	}
+	if (!raw || !raw.ActorId) throw new Error(`Actor ${actorId} not found`);
 	const { connection } = require("mongoose");
 	const user = connection.readyState === 1 ? await userModel.findOne({ ActorId: actorId }) : null;
 	const rels = await (async () => {
@@ -348,7 +342,7 @@ function devActorDetailsObj(d) {
 
 exports.devActorDetails = (actorRecord = null) => typed(ACTOR_DETAILS_ALIAS, devActorDetailsObj(actorDefaults(actorRecord)));
 
-exports.loginStatus = (actorRecord = null) => {
+exports.loginStatus = (actorRecord = null, ticket = "") => {
 	const a = actorDefaults(actorRecord);
 	const actor = exports.devActorDetails(actorRecord);
 	const status = typed("com.moviestarplanet.valueObjects.LoginStatus", {
@@ -363,17 +357,17 @@ exports.loginStatus = (actorRecord = null) => {
 		previousLastLogin: "",
 		version: "20161102_160430",
 		userIp: 2130706433,
-		ticket: `local-${a.name}-ticket`,
+		ticket: ticket || "",
 		piggyBank: null,
 		purchaseTypeId: 0
 	});
 	return status;
 };
 
-exports.serviceLoginStatus = (actorRecord = null) => {
+exports.serviceLoginStatus = (actorRecord = null, ticket = "") => {
 	const a = actorDefaults(actorRecord);
 	const actor = exports.devActorDetails(actorRecord);
-	const status = exports.loginStatus(actorRecord);
+	const status = exports.loginStatus(actorRecord, ticket);
 	status.__class = "com.moviestarplanet.services.userservice.valueObjects.LoginStatus";
 	status.mutedUntil = null;
 	status.helpMessage = "";
@@ -382,8 +376,9 @@ exports.serviceLoginStatus = (actorRecord = null) => {
 	return status;
 };
 
-exports.loginStatus2 = (actorRecord = null, useServiceTypes = false) => {
-	const status = useServiceTypes ? exports.serviceLoginStatus(actorRecord) : exports.loginStatus(actorRecord);
+exports.loginStatus2 = (actorRecord = null, useServiceTypes = false, ticket = "") => {
+	if (!ticket) throw new Error("loginStatus2 requires a signed ticket");
+	const status = useServiceTypes ? exports.serviceLoginStatus(actorRecord, ticket) : exports.loginStatus(actorRecord, ticket);
 	const actor = status.actor;
 	const hash = md5(`idu!2*;d${status.status}${actor.ActorId}${actor.Moderator}${actor.Money}${actor.Diamonds}${actor.Fame}${actor.Level}`);
 	const hDetails = md5(`wiurh2i${actor.ActorId}`);
@@ -410,13 +405,14 @@ exports.invalidLoginStatus2 = (useServiceTypes = false) => {
 };
 
 exports.createNewUserStatus = (actorRecord = null, ticket) => {
+	if (!actorRecord || !ticket) throw new Error("createNewUserStatus requires an account and a signed ticket");
 	const a = actorDefaults(actorRecord);
 	const actor = exports.devActorDetails(actorRecord);
 	return typed(CREATE_NEW_USER_STATUS_ALIAS, {
 		actor,
 		hDetails: md5(`wiurh2i${a.actorId}`),
 		adCountryMap: [],
-		ticket: ticket || `local-${a.name}-ticket${Math.random().toString(16).slice(2)}`,
+		ticket,
 		amsHash: "",
 		features: []
 	});
@@ -547,36 +543,18 @@ exports.postLoginData = async (actorId, viewerId) => {
 exports.okResult = (data = null) => ({ Success: true, success: true, Status: 0, status: 0, Message: "", message: "", Data: data, data });
 exports.emptyPagedList = () => ({ TotalRecords: 0, totalRecords: 0, PageIndex: 0, pageIndex: 0, PageSize: 50, pageSize: 50, Items: [], items: [], list: [], Result: [], result: [] });
 
-exports.genericReadResult = (method, leaf) => {
-	const key = `${method}.${leaf}`;
-	if (/ActorDetails|ActorDetail/i.test(leaf)) return exports.devActorDetails();
-	if (/ActorPersonalInfo|PersonalInfo/i.test(leaf)) return exports.devActorDetails().ActorPersonalInfo;
-	if (/ProfileSummary|Profile/i.test(key)) return typed(PROFILE_SUMMARY_ALIAS, { ActorId: DEV_ACTOR_ID, Name: DEV_USERNAME, Level: 101, Fame: 999999999, Fortune: 999999999, Money: 999999999, Diamonds: 999999999, ProfileText: "Local admin/dev account", FriendCount: 0, Clothes: [], Looks: [], Movies: [], Pets: [], WallPosts: [] });
-	if (/LoadState|PostLogin|OfflineTodo|Todo/i.test(leaf)) return exports.postLoginData(DEV_ACTOR_ID, DEV_ACTOR_ID);
-	if (/ActorIdFromName/i.test(leaf)) return DEV_ACTOR_ID;
-	if (/ActorNameFromId|Username/i.test(leaf)) return DEV_USERNAME;
-	if (/Locale/i.test(leaf)) return "en_US";
-	if (/Look/i.test(key)) return [];
-	if (/Shop|Cloth|Clothes|Spending|Inventory|Wardrobe|BeautyClinic|GiftableItems|ContextClothes/i.test(key)) {
-		const clothes = [];
-		return (/(Paged|Page|Highscore|Browser|Search|List)/i.test(leaf)) ? Object.assign(exports.emptyPagedList(), { Items: clothes, items: clothes, list: clothes, Result: clothes }) : clothes;
+class NotImplementedError extends Error {
+	constructor(method) {
+		super(`AMF method not implemented: ${method}`);
+		this.name = "NotImplementedError";
+		this.method = method;
 	}
-	if (/Payment|Transaction|Price|Vip|Diamond|StarCoin|Money/i.test(key)) return [];
-	if (/Friend|Invitation|Block|Blocked|Blocking/i.test(key)) return [];
-	if (/Message|Mail|Chat|Conversation/i.test(key)) return [];
-	if (/Movie|News|Forum|Club|Quest|Gift|Pet|PetPet|Boonie|Room|Highscore|Autograph|Status|Notification|Campaign|Poll/i.test(key)) {
-		return (/(Paged|Page|Highscore|Browser|Search|List)/i.test(leaf)) ? exports.emptyPagedList() : [];
-	}
-	return (/(Paged|Page|Highscore|Browser|Search|List)/i.test(leaf)) ? exports.emptyPagedList() : [];
-};
+}
+exports.NotImplementedError = NotImplementedError;
 
-exports.genericWriteResult = (method, leaf) => {
-	const key = `${method}.${leaf}`;
-	if (/Buy|Purchase|Spend/i.test(key)) return exports.okResult(exports.devActorDetails());
-	if (/Award|Give|Claim|Redeem|Reward/i.test(key)) return exports.okResult(exports.devActorDetails());
-	if (/SaveLook/i.test(leaf)) return exports.okResult([]);
-	return exports.okResult();
-};
+// No fabricated data: unknown methods fail loudly so they can be implemented against the real protocol.
+exports.genericReadResult = (method) => { throw new NotImplementedError(method); };
+exports.genericWriteResult = (method) => { throw new NotImplementedError(method); };
 
 exports.shouldUseAmf3 = (method, result) => {
 	if (method.endsWith("Login")) return true;
@@ -586,7 +564,4 @@ exports.shouldUseAmf3 = (method, result) => {
 	return /Login|LoadDataForRegisterNewUser|LoadActorDetails|UserSession|UserService|MovieStar|Shopping|Shop|Spending|Profile|Friend|Movie|Look|News|Quest|Gift|Admin|Payment|Messaging|Room|Inventory|Wardrobe|Logging/i.test(method);
 };
 
-exports.DEV_ACTOR_ID = DEV_ACTOR_ID;
-exports.DEV_USERNAME = DEV_USERNAME;
-exports.DEV_PASSWORD = DEV_PASSWORD;
 exports.aliases = { ACTOR_DETAILS_ALIAS, ACTOR_CLOTHES_REL_ALIAS, CLOTH_ALIAS, CLOTHES_CATEGORY_ALIAS, SLOT_TYPE_ALIAS, LOOK_ITEM_ALIAS, REGISTER_NEW_USER_DATA_ALIAS, CREATE_NEW_USER_STATUS_ALIAS, POST_LOGIN_DATA_ALIAS, PROFILE_SUMMARY_ALIAS, ACTOR_PERSONAL_INFO_ALIAS, ACTOR_STATUS_ALIAS, COMBAT_CATEGORISATION_ALIAS };
