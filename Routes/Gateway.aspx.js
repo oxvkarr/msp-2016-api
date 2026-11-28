@@ -8,8 +8,8 @@ exports.data = {
 
 // Express route handler (also called directly)
 exports.run = async (req, res) => {
+	const method = (req.query && req.query.method) || (req.body && req.body.method) || "";
 	try {
-		const method = (req.query && req.query.method) || (req.body && req.body.method) || "";
 		const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body || "", "binary");
 		const envelope = Amf.parseEnvelope(buffer);
 		const version = envelope ? envelope.version : 0;
@@ -37,7 +37,7 @@ exports.run = async (req, res) => {
 		console.error("[Gateway]", err);
 		let fallback = { Success: false, success: false, Status: 1, status: 1, Message: String(err && err.message ? err.message : err), message: String(err && err.message ? err.message : err) };
 		if (/CreateNewUser/i.test(method)) {
-			fallback = require("../Utils/AmfData.js").createNewUserStatus(null, "");
+			fallback = { __class: "MovieStarPlanet.WebService.User.UserService+CreateNewUserStatus", actor: null, hDetails: "", adCountryMap: [], ticket: "", amsHash: "", features: [] };
 		} else if (/Login2?$/i.test(method)) {
 			fallback = require("../Utils/AmfData.js").invalidLoginStatus2(/Login2$/i.test(method));
 		}
