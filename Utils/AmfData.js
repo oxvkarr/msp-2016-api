@@ -440,12 +440,29 @@ const creatorFace = (name, item) => typed(name, {
 	DefaultColors: item.DefaultColors || ""
 });
 
-const creatorCloth = (item) => {
+const creatorAssetName = (value) => {
+	const name = typeof value === "string" ? value.trim() : "";
+	return name && !/[\\/:?#%\u0000-\u001f]/.test(name) && name !== "." && name !== ".." ? name : "";
+};
+
+const creatorClothAsset = (item) => {
+	const filename = creatorAssetName(item.Filename);
+	if (filename) {
+		const legacyName = filename.replace(/(?:\.swf)+$/i, "");
+		return legacyName
+			? { Filename: /\.(?:png|jpe?g|gif)$/i.test(filename) ? filename : legacyName + ".swf" }
+			: null;
+	}
+	const swf = creatorAssetName(item.SWF).replace(/(?:\.swf)+$/i, "");
+	return swf ? { Filename: "", SWF: swf } : null;
+};
+
+const creatorCloth = (item, asset) => {
 	const categoryId = Number(item.ClothesCategoryId);
 	const slotId = Number(item.SlotTypeId) || categoryId;
 	return typed("Cloth", {
 		ClothesId: item.ClothesId, Name: item.Name || "", SWF: item.SWF || "",
-		Filename: String(item.Filename).replace(/(?:\.swf)+$/i, "") + ".swf",
+		...asset,
 		ClothesCategoryId: categoryId, SkinId: item.SkinId || 0, Price: item.Price || 0,
 		ShopId: item.ShopId || 0, Scale: item.Scale || 1, Vip: item.Vip || 0,
 		RegNewUser: creatorFlag(item), ColorScheme: item.ColorScheme || "",
@@ -476,14 +493,18 @@ exports.registerNewUserData = async () => {
 	const fallbackIfEmpty = (items, collection) =>
 		items.length ? items : require("../seed/msp2016/" + collection + ".json");
 	const categories = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 60, 61, 70, 71]);
+	const creatorClothes = (items) => items.flatMap((item) => {
+		if (!categories.has(Number(item.ClothesCategoryId))) return [];
+		const asset = creatorClothAsset(item);
+		return asset ? [creatorCloth(item, asset)] : [];
+	});
+	const availableClothes = creatorClothes(clothes);
 	return typed("RegisterNewUserData", {
 		eyes: fallbackIfEmpty(eyes, "eyes").map((item) => creatorFace("Eye", item)),
 		noses: fallbackIfEmpty(noses, "noses").map((item) => creatorFace("Nose", item)),
 		mouths: fallbackIfEmpty(mouths, "mouths").map((item) => creatorFace("Mouth", item)),
 		eyeShadows: [],
-		clothes: fallbackIfEmpty(clothes, "clothes")
-			.filter((item) => item.Filename && categories.has(Number(item.ClothesCategoryId)))
-			.map(creatorCloth)
+		clothes: availableClothes.length ? availableClothes : creatorClothes(require("../seed/msp2016/clothes.json"))
 	});
 };
 
