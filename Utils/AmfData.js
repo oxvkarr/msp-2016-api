@@ -447,13 +447,8 @@ const creatorAssetName = (value) => {
 
 const creatorClothAsset = (item) => {
 	const filename = creatorAssetName(item.Filename);
-	if (filename) {
-		const legacyName = filename.replace(/(?:\.swf)+$/i, "");
-		return legacyName
-			? { Filename: /\.(?:png|jpe?g|gif)$/i.test(filename) ? filename : legacyName + ".swf" }
-			: null;
-	}
-	const swf = creatorAssetName(item.SWF).replace(/(?:\.swf)+$/i, "");
+	if (/\.(?:png|jpe?g|gif)$/i.test(filename)) return { Filename: filename };
+	const swf = (filename || creatorAssetName(item.SWF)).replace(/(?:\.swf)+$/i, "");
 	return swf ? { Filename: "", SWF: swf } : null;
 };
 
@@ -474,6 +469,26 @@ const creatorCloth = (item, asset) => {
 	});
 };
 
+const creatorClothingGroups = [
+	[1, 5], [2, 6, 7], [3, 8, 9, 60, 61], [10, 11, 12, 70, 71], [13, 14, 15]
+];
+
+const readCreatorClothes = async (model, visible) => {
+	const groups = await Promise.all(creatorClothingGroups.flatMap((categories) =>
+		[1, 2].map((gender) => model.find({
+			...visible,
+			ClothesCategoryId: { $in: categories },
+			$or: [
+				{ RegNewUser: 3 },
+				{ RegNewUser: { $in: [1, 2] }, SkinId: gender },
+				{ RegNewUser: gender, SkinId: { $nin: [1, 2] } }
+			]
+		}).sort({ Sortorder: 1, ClothesId: 1 }).limit(20))
+	));
+	const items = groups.flatMap((group) => group.filter(creatorClothAsset).slice(0, 10));
+	return [...new Map(items.map((item) => [item.ClothesId, item])).values()];
+};
+
 exports.registerNewUserData = async () => {
 	let eyes = [], noses = [], mouths = [], clothes = [];
 	if (connection.readyState === 1) {
@@ -484,7 +499,7 @@ exports.registerNewUserData = async () => {
 				eyeModel.find(available).sort({ EyeId: 1 }).limit(50),
 				noseModel.find(available).sort({ NoseId: 1 }).limit(50),
 				mouthModel.find(available).sort({ MouthId: 1 }).limit(50),
-				clothModel.find(available).sort({ ClothesId: 1 }).limit(100)
+				readCreatorClothes(clothModel, available)
 			]);
 		} catch (error) {
 			console.warn("[Creator] Could not read the starter catalog:", error.name);
@@ -492,7 +507,7 @@ exports.registerNewUserData = async () => {
 	}
 	const fallbackIfEmpty = (items, collection) =>
 		items.length ? items : require("../seed/msp2016/" + collection + ".json");
-	const categories = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 60, 61, 70, 71]);
+	const categories = new Set(creatorClothingGroups.flat());
 	const creatorClothes = (items) => items.flatMap((item) => {
 		if (!categories.has(Number(item.ClothesCategoryId))) return [];
 		const asset = creatorClothAsset(item);
