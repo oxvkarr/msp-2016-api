@@ -422,6 +422,32 @@ exports.createNewUserStatus = (actorRecord = null, ticket) => {
 	});
 };
 
+const buildCreatorPreview = (skinId, gender, skinSwf, clothes, eyes, noses, mouths) => {
+	const bySkin = (item) => Number(item.SkinId) === skinId || Number(item.SkinId || 0) === 0;
+	const equipped = new Map();
+	for (const item of clothes.filter(bySkin)) {
+		const category = Number(item.ClothesCategoryId);
+		if ([1, 2, 3, 10].includes(category) && !equipped.has(category)) equipped.set(category, item);
+	}
+	const worn = [...equipped.values()];
+	const rels = worn.map((item) => buildRel({
+		ClothesRellId: item.ClothesId, ClothId: item.ClothesId,
+		Colors: item.ColorScheme, IsWearing: true
+	}, item));
+	const items = worn.map(clothFromDoc);
+	const eye = eyes.find(bySkin);
+	const nose = noses.find(bySkin);
+	const mouth = mouths.find(bySkin);
+	const actor = {
+		ActorId: 0, Name: "", Gender: gender, SkinId: skinId, SkinSWF: skinSwf,
+		SkinColor: "0xffd1b3", EyeId: eye?.EyeId || 0, NoseId: nose?.NoseId || 0,
+		MouthId: mouth?.MouthId || 0, EyeColors: eye?.DefaultColors || "",
+		MouthColors: mouth?.DefaultColors || "", ActorClothesRels: rels, Clothes: items
+	};
+	for (const key of Object.keys(actor)) actor["_" + key] = actor[key];
+	return typed(ACTOR_DETAILS_ALIAS, actor);
+};
+
 exports.registerNewUserData = async () => {
 	// Build from DB if available
 	let eyes = [], noses = [], mouths = [], clothes = [];
@@ -449,14 +475,21 @@ exports.registerNewUserData = async () => {
 	const eyeArr = eyes.map((e) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Eye", { EyeId: e.EyeId, Name: e.Name || "", SWF: e.SWF || "", SkinId: e.SkinId || 0, DefaultColors: e.DefaultColors || "" }));
 	const noseArr = noses.map((n) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Nose", { NoseId: n.NoseId, Name: n.Name || "", SWF: n.SWF || "", SkinId: n.SkinId || 0 }));
 	const mouthArr = mouths.map((m) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Mouth", { MouthId: m.MouthId, Name: m.Name || "", SWF: m.SWF || "", SkinId: m.SkinId || 0 }));
-	const clothArr = clothes.map((c) => clothFromDoc(c));
+	clothes = clothes.filter((item) => !item.IsHidden && (item.Filename || item.SWF));
+	const clothArr = clothes.map(clothFromDoc);
+	const femaleActor = buildCreatorPreview(1, "Female", "femaleskin", clothes, eyes, noses, mouths);
+	const maleActor = buildCreatorPreview(2, "Male", "maleskin", clothes, eyes, noses, mouths);
 	const eyeShadows = [];
 	return typed(REGISTER_NEW_USER_DATA_ALIAS, {
 		eyes: eyeArr,
 		noses: noseArr,
 		mouths: mouthArr,
 		eyeShadows,
-		clothes: clothArr
+		clothes: clothArr,
+		maleActor,
+		femaleActor,
+		defaultMaleActor: maleActor,
+		defaultFemaleActor: femaleActor
 	});
 };
 
