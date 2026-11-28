@@ -445,7 +445,7 @@ const creatorCloth = (item) => {
 	const slotId = Number(item.SlotTypeId) || categoryId;
 	return typed("Cloth", {
 		ClothesId: item.ClothesId, Name: item.Name || "", SWF: item.SWF || "",
-		Filename: String(item.Filename || "").replace(/\.swf$/i, ""),
+		Filename: String(item.Filename).replace(/(?:\.swf)+$/i, "") + ".swf",
 		ClothesCategoryId: categoryId, SkinId: item.SkinId || 0, Price: item.Price || 0,
 		ShopId: item.ShopId || 0, Scale: item.Scale || 1, Vip: item.Vip || 0,
 		RegNewUser: creatorFlag(item), ColorScheme: item.ColorScheme || "",
