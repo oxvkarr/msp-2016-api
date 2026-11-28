@@ -422,84 +422,69 @@ exports.createNewUserStatus = (actorRecord = null, ticket) => {
 	});
 };
 
-const buildCreatorPreview = (skinId, gender, skinSwf, clothes, eyes, noses, mouths) => {
-	const bySkin = (item) => Number(item.SkinId) === skinId || Number(item.SkinId || 0) === 0;
-	const equipped = new Map();
-	for (const item of clothes.filter(bySkin)) {
-		const category = Number(item.ClothesCategoryId);
-		if ([1, 2, 3, 10].includes(category) && !equipped.has(category)) equipped.set(category, item);
-	}
-	const worn = [...equipped.values()];
-	const rels = worn.map((item) => buildRel({
-		ClothesRellId: item.ClothesId, ClothId: item.ClothesId,
-		Colors: item.ColorScheme, IsWearing: true
-	}, item));
-	const items = worn.map(clothFromDoc);
-	const eye = eyes.find(bySkin);
-	const nose = noses.find(bySkin);
-	const mouth = mouths.find(bySkin);
-	const actor = {
-		ActorId: 0, Name: "", Gender: gender, SkinId: skinId, SkinSWF: skinSwf,
-		SkinColor: "0xffd1b3", EyeId: eye?.EyeId || 0, NoseId: nose?.NoseId || 0,
-		MouthId: mouth?.MouthId || 0, EyeColors: eye?.DefaultColors || "",
-		MouthColors: mouth?.DefaultColors || "", ActorClothesRels: rels, Clothes: items
-	};
-	for (const key of Object.keys(actor)) actor["_" + key] = actor[key];
-	return typed(ACTOR_DETAILS_ALIAS, actor);
+// The creator uses its own class aliases and a numeric audience filter.
+const creatorFlag = (item) => {
+	const flag = Number(item.RegNewUser);
+	if (flag === 3) return 3;
+	const skin = Number(item.SkinId);
+	return skin === 1 || skin === 2 ? skin : (flag === 1 || flag === 2 ? flag : 3);
+};
+
+const creatorFace = (name, item) => typed(name, {
+	[name + "Id"]: item[name + "Id"],
+	Name: item.Name || "",
+	SWF: item.SWF || "",
+	DragonBone: Boolean(item.DragonBone),
+	RegNewUser: creatorFlag(item),
+	SkinId: item.SkinId || 0,
+	DefaultColors: item.DefaultColors || ""
+});
+
+const creatorCloth = (item) => {
+	const categoryId = Number(item.ClothesCategoryId);
+	const slotId = Number(item.SlotTypeId) || categoryId;
+	return typed("Cloth", {
+		ClothesId: item.ClothesId, Name: item.Name || "", SWF: item.SWF || "",
+		Filename: String(item.Filename || "").replace(/\.swf$/i, ""),
+		ClothesCategoryId: categoryId, SkinId: item.SkinId || 0, Price: item.Price || 0,
+		ShopId: item.ShopId || 0, Scale: item.Scale || 1, Vip: item.Vip || 0,
+		RegNewUser: creatorFlag(item), ColorScheme: item.ColorScheme || "",
+		sortorder: item.Sortorder || 0,
+		ClothesCategory: typed("ClothesCategory", {
+			ClothesCategoryId: categoryId, SlotTypeId: slotId, Name: item.ClothesCategoryName || "",
+			SlotType: typed("SlotType", { SlotTypeId: slotId })
+		})
+	});
 };
 
 exports.registerNewUserData = async () => {
-	// Build from DB if available
 	let eyes = [], noses = [], mouths = [], clothes = [];
 	if (connection.readyState === 1) {
 		try {
 			const { eyeModel, noseModel, mouthModel, clothModel } = require("./Schemas.js");
-			eyes = await eyeModel.find({}).limit(20);
-			noses = await noseModel.find({}).limit(20);
-			mouths = await mouthModel.find({}).limit(20);
-			clothes = await clothModel.find({ RegNewUser: 1 }).limit(50);
-		} catch (e) {}
+			const available = { RegNewUser: { $in: [1, 2, 3] }, IsHidden: { $ne: 1 } };
+			[eyes, noses, mouths, clothes] = await Promise.all([
+				eyeModel.find(available).sort({ EyeId: 1 }).limit(50),
+				noseModel.find(available).sort({ NoseId: 1 }).limit(50),
+				mouthModel.find(available).sort({ MouthId: 1 }).limit(50),
+				clothModel.find(available).sort({ ClothesId: 1 }).limit(100)
+			]);
+		} catch (error) {
+			console.warn("[Creator] Could not read the starter catalog:", error.name);
+		}
 	}
-	if (!eyes.length) {
-		try { eyes = require("../seed/msp2016/eyes.json"); } catch (e) { eyes = []; }
-	}
-	if (!noses.length) {
-		try { noses = require("../seed/msp2016/noses.json"); } catch (e) { noses = []; }
-	}
-	if (!mouths.length) {
-		try { mouths = require("../seed/msp2016/mouths.json"); } catch (e) { mouths = []; }
-	}
-	if (!clothes.length) {
-		try { clothes = require("../seed/msp2016/clothes.json"); } catch (e) { clothes = []; }
-	}
-	const eyeArr = eyes.map((e) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Eye", { EyeId: e.EyeId, Name: e.Name || "", SWF: e.SWF || "", SkinId: e.SkinId || 0, DefaultColors: e.DefaultColors || "" }));
-	const noseArr = noses.map((n) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Nose", { NoseId: n.NoseId, Name: n.Name || "", SWF: n.SWF || "", SkinId: n.SkinId || 0 }));
-	const mouthArr = mouths.map((m) => typed("MovieStarPlanet.Model.Actor.ValueObjects.Mouth", { MouthId: m.MouthId, Name: m.Name || "", SWF: m.SWF || "", SkinId: m.SkinId || 0 }));
-	clothes = clothes.filter((item) => !item.IsHidden && (item.Filename || item.SWF));
-	const clothArr = clothes.map(clothFromDoc);
-	const femaleActor = buildCreatorPreview(1, "Female", "femaleskin", clothes, eyes, noses, mouths);
-	const maleActor = buildCreatorPreview(2, "Male", "maleskin", clothes, eyes, noses, mouths);
-	const eyeShadows = [];
-	const payload = {
-		eyes: eyeArr,
-		noses: noseArr,
-		mouths: mouthArr,
-		eyeShadows,
-		clothes: clothArr,
-		actorClothesRels: clothes.map((item) => buildRel({
-			ClothesRellId: item.ClothesId, ClothId: item.ClothesId,
-			Colors: item.ColorScheme, IsWearing: true
-		}, item)),
-		maleActor,
-		femaleActor,
-		defaultMaleActor: maleActor,
-		defaultFemaleActor: femaleActor
-	};
-	for (const key of Object.keys(payload)) {
-		payload["_" + key] = payload[key];
-		payload[key[0].toUpperCase() + key.slice(1)] = payload[key];
-	}
-	return typed(REGISTER_NEW_USER_DATA_ALIAS, payload);
+	const fallbackIfEmpty = (items, collection) =>
+		items.length ? items : require("../seed/msp2016/" + collection + ".json");
+	const categories = new Set([1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 60, 61, 70, 71]);
+	return typed("RegisterNewUserData", {
+		eyes: fallbackIfEmpty(eyes, "eyes").map((item) => creatorFace("Eye", item)),
+		noses: fallbackIfEmpty(noses, "noses").map((item) => creatorFace("Nose", item)),
+		mouths: fallbackIfEmpty(mouths, "mouths").map((item) => creatorFace("Mouth", item)),
+		eyeShadows: [],
+		clothes: fallbackIfEmpty(clothes, "clothes")
+			.filter((item) => item.Filename && categories.has(Number(item.ClothesCategoryId)))
+			.map(creatorCloth)
+	});
 };
 
 exports.postLoginData = async (actorId, viewerId) => {
