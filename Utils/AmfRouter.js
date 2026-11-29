@@ -85,6 +85,10 @@ exports.handle = async ({ method, args, ip }) => {
 		const user = await findUserByCredentials(creds.username, creds.password);
 		return user ? D.loginStatus2(user, false) : D.invalidLoginStatus2(false);
 	}
+	if (leaf === "IsActorNameUsed") {
+		const name = typeof args?.[0] === "string" ? args[0].trim() : "";
+		return name ? Boolean(await findAccountByName(name)) : false;
+	}
 	// CreateNewUser
 	if (isCreateNewUserMethod(method)) {
 		return await createAccountFromArgs(args, ip);
@@ -194,6 +198,13 @@ function collectStrings(value, output = []) {
 
 function cryptoRandom() { return require("crypto").randomBytes(8).toString("hex"); }
 
+async function findAccountByName(name) {
+	if (connection.readyState !== 1) {
+		throw new Error("Database unavailable: cannot check account name");
+	}
+	return userModel.exists({ Name: name }).collation({ locale: "en", strength: 2 });
+}
+
 async function createAccountFromArgs(args, ip) {
 	const { pbkdf2Sync } = require("crypto");
 	const { userModel, idModel, clothModel, eyeModel, noseModel, mouthModel, ticketModel } = require("./Schemas.js");
@@ -213,10 +224,11 @@ async function createAccountFromArgs(args, ip) {
 		throw new Error("Database unavailable: cannot create account");
 	}
 
-	// check existing
-	const existing = await userModel.findOne({ Name: username }).collation({ locale: "en", strength: 2 });
-	if (existing) {
-		return D2.createNewUserStatus(existing, `local-${existing.Name}-ticket`);
+	if (await findAccountByName(username)) {
+		// The client displays its "name already used" message for actor -2.
+		const status = D2.createNewUserStatus({ ActorId: -2, Name: username });
+		status.ticket = "";
+		return status;
 	}
 
 	let ActorId = (await getNewId("actor_id")) + 100;
