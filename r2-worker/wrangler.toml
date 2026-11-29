@@ -1,0 +1,8 @@
+name = "msp-assets-gate"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "msp-assets"
+# then:  wrangler secret put ASSET_TOKEN

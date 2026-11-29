@@ -1,9 +1,10 @@
-.glitch-assets
 node_modules/
+logs/
+runtime/
+data/db/
+public/            # game assets live in the private R2 bucket, not in git
+server/certs/
+*.pem
+*.key
 .env
-Logs/
-Disabled/
-dl.js
-wsdl.xml
-shrinkwrap.yaml
-README.md
+admin-credentials.txt

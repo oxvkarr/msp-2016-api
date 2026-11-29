@@ -1,0 +1,1 @@
+word	matchWholeWord	isYoutube	isUsername	isAlert	isBlackList	isExactFiltering

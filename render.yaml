@@ -3,34 +3,24 @@ services:
     name: msp-2016-api
     runtime: node
     plan: free
-    buildCommand: npm install
-    startCommand: npm start
+    buildCommand: npm ci --omit=dev
+    startCommand: node server/index.js
+    healthCheckPath: /api/ready   # 503 when MongoDB is down
     envVars:
-      - key: PORT
-        value: 10000
-      - key: DevServer
-        value: false
-      - key: ChecksumEnabled
-        value: false
-      - key: LogEveryRequest
-        value: false
-      - key: CLUSTER_ENABLED
-        value: false
-      - key: MSP2016_CDN_URL
-        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev/2016
-      - key: CORS_ORIGINS
-        value: https://pub-2ec8e3c2f0a24e46ab1defac06482eb3.r2.dev,http://127.0.0.1:80,http://localhost:80
-      - key: MODERATOR_NAMES
+      - key: NODE_VERSION
+        value: 20.18.0
+      - key: MSP2016_HTTP_ONLY      # PaaS mode: HTTP only, no XMPP/RTMP/policy/self-signed TLS
+        value: "1"
+      - key: MSP2016_TRUST_PROXY    # Render sits behind a proxy (correct client IPs for rate limiting)
+        value: "1"
+      - key: MSP2016_BASE_URL       # your public Render URL, e.g. https://msp-2016-api.onrender.com
         sync: false
-      - key: MSP_INTERNAL_SECRET
+      - key: ADMIN_CONSOLE_ENABLED
+        value: "0"
+      # --- secrets: set in the Render dashboard, never commit values ---
+      - key: MONGO_URL              # mongodb+srv://USER:PASS@cluster/msp_2016
         sync: false
-      - key: CUSTOMCONNSTR_URIMongoDB
+      - key: R2_ASSET_BASE_URL      # your Worker URL in front of the PRIVATE bucket
         sync: false
-      - key: CUSTOMCONNSTR_SaltDB
+      - key: R2_ASSET_TOKEN
         sync: false
-      - key: CUSTOMCONNSTR_SaltClient
-        sync: false
-      - key: CUSTOMCONNSTR_TicketSalt
-        sync: false
-      - key: MONGODB_DB
-        value: msp_2016
