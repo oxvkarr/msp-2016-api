@@ -22,7 +22,7 @@ async function main() {
   const { MongoClient } = require(path.join(ROOT, 'node_modules', 'mongodb'));
   const { EJSON } = require(path.join(ROOT, 'node_modules', 'bson'));
 
-  const url = arg('url', process.env.MONGO_URL || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/msp_2016');
+  const url = arg('url', process.env.MONGO_URL || process.env.MONGODB_URI || 'mongodb+srv://oskarkurasz6_db:EgCiQyVjupuIMFi3@msp-2016.41q4fdz.mongodb.net/?retryWrites=true&w=majority');
   const dbName = arg('db', process.env.MONGODB_DB || 'msp_2016');
   const dryRun = flag('dry-run');
   const force = flag('force');
@@ -96,4 +96,5 @@ async function main() {
 }
 
 main().catch(err => { console.error('[MIGRATE] failed: ' + err.message); process.exit(1); });
+
 
