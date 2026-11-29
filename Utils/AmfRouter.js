@@ -6,10 +6,11 @@ const { userModel, clothModel, idModel } = require("./Schemas.js");
 const { getActorDetails } = require("./Util.js");
 const { connection } = require("mongoose");
 
-const cleanTicket = (t) => {
-	if (!t) return "";
-	const m = String(t).match(/^(eyJ[\w-]+\.[\w-]+\.[\w-]+)/);
-	return m ? m[1] : String(t);
+const cleanTicket = (ticket) => {
+	const value = String(ticket || "");
+	// The desktop client adds a request marker after the HS256 signature.
+	const wrapped = value.match(/^(?:[a-f0-9]{32}(?:[a-f0-9]{32})?_)?(eyJ[\w-]+\.[\w-]+\.[\w-]{43})(?:[a-f0-9]{32}(?:[a-f0-9]{2}){1,11})?$/i);
+	return wrapped ? wrapped[1] : value;
 };
 
 const ticketFromArgs = (args) => {
@@ -88,22 +89,11 @@ exports.handle = async ({ method, args, ip }) => {
 	if (isCreateNewUserMethod(method)) {
 		return await createAccountFromArgs(args, ip);
 	}
-	// SaveBirthInfoWithTicket
+	// The Flash registration callback expects an integer acknowledgement.
 	if (method.endsWith("SaveBirthInfoWithTicket")) {
-		const t = args && args[0] ? String(args[0]) : ticket;
-		let userRecord = null;
-		const users = await userModel.find({});
-		for (const u of users) {
-			if (u.ticket === t || u.Ticket === t || u.loginTicket === t || u.LoginTicket === t) { userRecord = u; break; }
-		}
-		if (!userRecord && t) {
-			const m = t.match(/^local-(.+?)-ticket/i);
-			if (m) {
-				const wanted = m[1].toLowerCase();
-				userRecord = users.find((u) => String(u.Name || "").toLowerCase() === wanted);
-			}
-		}
-		return D.createNewUserStatus(userRecord, t);
+		const registeringActorId = actorIdFromTicket(ticket);
+		if (!registeringActorId || connection.readyState !== 1) return 0;
+		return (await userModel.exists({ ActorId: registeringActorId })) ? 1 : 0;
 	}
 	if (method.endsWith("LoadDataForRegisterNewUser")) {
 		return await D.registerNewUserData();
@@ -156,9 +146,6 @@ exports.handle = async ({ method, args, ip }) => {
 	}
 	if (/^(Get|Load|Find|Search|Browse|List)/i.test(leaf)) {
 		return D.genericReadResult(method, leaf);
-	}
-	if (method.endsWith("SaveBirthInfoWithTicket")) {
-		// handled above
 	}
 	if (/^(Save|Update|Delete|Remove|Add|Set|Send|Report|Claim|Redeem|Award|Give|Accept|Reject|Invite|Buy|Purchase|Block|Unblock)/i.test(leaf)) {
 		return D.genericWriteResult(method, leaf);
