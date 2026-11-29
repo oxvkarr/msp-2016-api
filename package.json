@@ -1,0 +1,21 @@
+{
+  "name": "msp-2016-api",
+  "version": "1.0.0",
+  "description": "MSP 2016 Online API Server",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "migrate": "node tools/migrate-to-atlas.js"
+  },
+  "dependencies": {
+    "amfjs": "^1.3.1",
+    "cors": "^2.8.5",
+    "dotenv": "^17.4.2",
+    "express": "^4.19.2",
+    "hashids": "^2.3.0",
+    "mongoose": "^6.13.8",
+    "morgan": "^1.10.0",
+    "selfsigned": "^2.4.1",
+    "mongodb": "^6.0.0"
+  }
+}
