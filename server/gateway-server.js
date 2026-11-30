@@ -11726,7 +11726,6 @@ async function ensureCatalogReady() {
   return catalogReady;
 }
 
-}
 // Health check endpoint for Render / monitoring
 router.get('/api/health', (req, res) => {
   res.json({
